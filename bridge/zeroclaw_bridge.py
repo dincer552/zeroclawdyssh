@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
 import base64
+import fcntl
 import json
 import os
 import subprocess
@@ -174,14 +174,14 @@ def _with_history(prompt: str) -> str:
     history = _load_history()
     if not history:
         return prompt
-    transcript = "\\n".join(
+    transcript = "\n".join(
         ("Kullanıcı: " if item["role"] == "user" else "Asistan: ") + item["text"]
         for item in history
     )
     return (
-        "ÖNCEKİ DYSSH KONUŞMA GEÇMİŞİ (bağlam için):\\n"
+        "ÖNCEKİ DYSSH KONUŞMA GEÇMİŞİ (bağlam için):\n"
         + transcript
-        + "\\n\\nYENİ KULLANICI MESAJI:\\n"
+        + "\n\nYENİ KULLANICI MESAJI:\n"
         + prompt
     )
 
