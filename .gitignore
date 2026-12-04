@@ -1,0 +1,50 @@
+# Secrets and credentials
+.env
+.env.*
+**/.env
+**/.env.*
+**/*secret*
+**/*token*
+**/*credential*
+**/*password*
+**/*private*key*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/.git-credentials
+**/auth.json
+**/credentials.json
+**/gateway-token.json
+**/pairing*.json
+
+# Live ZeroClaw config is never committed raw
+**/config.toml
+**/config.json
+!**/config.example.toml
+!**/config.example.json
+!vm-snapshot/config.redacted.toml
+
+# Runtime/private state
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.db-*
+**/memory/
+**/sessions/
+**/logs/
+**/cache/
+**/events/
+**/jobs/
+**/history/
+**/backups/
+**/target/
+**/.git/
+
+# Local audit/export artefacts
+*.tar
+*.tar.gz
+*.zip
+vm-snapshot/raw/
+vm-snapshot/private/
