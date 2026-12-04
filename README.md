@@ -37,7 +37,7 @@ The inventory did not find a source checkout in the usual locations. The install
 
 ## Task orchestration
 
-Long read-only tasks use ZeroClaw's native background-delegation control plane. `ops` hands these to a bounded `worker` agent, returns the task ID immediately, and stays available for new requests. The worker can read the ops workspace but cannot write files, run shell commands, or use Git. This is task management, not a FIFO message queue; daemon restarts do not resume an interrupted model execution. See [task orchestration](docs/task-orchestration.md).
+Long read-only tasks use ZeroClaw's native background-delegation control plane. `ops` hands these to a bounded `worker` agent, returns the task ID immediately, and stays available for new requests. The worker can read the ops workspace but cannot write files, run shell commands, or use Git. This is task management, not a FIFO message queue. The task control plane records status in SQLite; after a daemon restart, unfinished prior-process tasks are marked lost rather than replayed. See [task orchestration](docs/task-orchestration.md).
 
 Apply the reviewed ZeroClaw 0.9.0 configuration and bridge update from the VM:
 
