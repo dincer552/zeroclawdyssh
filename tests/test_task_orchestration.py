@@ -55,6 +55,18 @@ class TaskOrchestrationTests(unittest.TestCase):
         twice = task_orchestration.apply_config_text(once)
         self.assertEqual(once, twice)
 
+    def test_patches_the_sanitized_vm_baseline(self):
+        baseline = Path(__file__).resolve().parents[1] / "vm-snapshot" / "config" / "config.redacted.toml"
+        original = baseline.read_text(encoding="utf-8")
+        updated = task_orchestration.apply_config_text(original)
+        config = tomllib.loads(updated)
+        self.assertEqual(config["agents"]["ops"]["delegates"], [{"agent": "worker", "mode": "bounded"}])
+        self.assertTrue(config["runtime_profiles"]["ops"]["parallel_tools"])
+        self.assertEqual(config["agents"]["worker"]["workspace"]["access"]["ops"], "read")
+        self.assertEqual(set(config["risk_profiles"]["worker_readonly"]["auto_approve"]),
+                         {"file_read", "glob_search", "web_search", "web_fetch"})
+
+
     def test_refuses_to_replace_existing_delegate_roster(self):
         conflicting = SAMPLE.replace(
             'delegate_same_risk_profile = true',
