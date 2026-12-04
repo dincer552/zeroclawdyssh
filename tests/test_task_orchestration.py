@@ -44,10 +44,10 @@ class TaskOrchestrationTests(unittest.TestCase):
         worker = config["agents"]["worker"]
         self.assertEqual(worker["workspace"]["access"]["ops"], "read")
         risk = config["risk_profiles"]["worker_readonly"]
-        self.assertEqual(set(risk["allowed_tools"]), {"file_read", "glob_search", "web_search", "web_fetch"})
+        self.assertEqual(set(risk["allowed_tools"]), {"file_read", "glob_search", "web_search_tool", "web_fetch"})
         self.assertTrue(risk["workspace_only"])
         self.assertEqual(risk["allowed_commands"], [])
-        self.assertEqual(set(risk["auto_approve"]), {"file_read", "glob_search", "web_search", "web_fetch"})
+        self.assertEqual(set(risk["auto_approve"]), {"file_read", "glob_search", "web_search_tool", "web_fetch"})
         self.assertEqual(risk["delegation_policy"]["mode"], "forbidden")
 
     def test_patch_is_idempotent(self):
