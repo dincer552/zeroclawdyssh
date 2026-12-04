@@ -31,9 +31,9 @@ allowed_roots = []
 forbidden_paths = ["/etc", "/root"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
-auto_approve = ["file_read", "glob_search", "web_search_tool", "web_fetch"]
+auto_approve = ["file_read", "glob_search", "web_search_tool_tool", "web_fetch"]
 always_ask = []
-allowed_tools = ["file_read", "glob_search", "web_search_tool", "web_fetch"]
+allowed_tools = ["file_read", "glob_search", "web_search_tool_tool", "web_fetch"]
 excluded_tools = ["shell", "file_write", "file_edit", "delegate", "spawn_subagent", "git_operations", "git_forge"]
 
 [risk_profiles.worker_readonly.delegation_policy]
