@@ -111,9 +111,9 @@ def apply_config_text(text: str) -> str:
         "forbidden_paths": '["/etc", "/root"]',
         "require_approval_for_medium_risk": "true",
         "block_high_risk_commands": "true",
-        "auto_approve": '["file_read", "glob_search", "web_search_tool_tool", "web_fetch"]',
+        "auto_approve": '["file_read", "glob_search", "web_search_tool", "web_fetch"]',
         "always_ask": "[]",
-        "allowed_tools": '["file_read", "glob_search", "web_search_tool_tool", "web_fetch"]',
+        "allowed_tools": '["file_read", "glob_search", "web_search_tool", "web_fetch"]',
         "excluded_tools": '["shell", "file_write", "file_edit", "delegate", "spawn_subagent", "git_operations", "git_forge"]',
     })
     text = _set_table_values(text, "risk_profiles.worker_readonly.delegation_policy", {
@@ -139,11 +139,11 @@ def apply_config_text(text: str) -> str:
     if worker["workspace"]["access"].get("ops") != "read":
         raise ValueError("Worker must retain read-only access to the ops workspace.")
     worker_risk = result["risk_profiles"]["worker_readonly"]
-    if set(worker_risk["allowed_tools"]) != {"file_read", "glob_search", "web_search_tool_tool", "web_fetch"}:
+    if set(worker_risk["allowed_tools"]) != {"file_read", "glob_search", "web_search_tool", "web_fetch"}:
         raise ValueError("Worker tool allowlist is not the expected read-only set.")
     if not worker_risk["workspace_only"] or worker_risk["allowed_commands"]:
         raise ValueError("Worker filesystem or shell restrictions were not applied.")
-    if set(worker_risk["auto_approve"]) != {"file_read", "glob_search", "web_search_tool_tool", "web_fetch"}:
+    if set(worker_risk["auto_approve"]) != {"file_read", "glob_search", "web_search_tool", "web_fetch"}:
         raise ValueError("Worker must auto-approve only its explicitly allowed read-only tools.")
     if result["risk_profiles"]["worker_readonly"]["delegation_policy"]["mode"] != "forbidden":
         raise ValueError("Worker delegation must remain disabled.")
