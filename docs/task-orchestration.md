@@ -5,7 +5,7 @@ This deployment uses the native task control plane shipped with the VM's pinned 
 ## Runtime shape
 
 - `ops` remains the primary agent and keeps its existing tool permissions.
-- `worker` is a separate bounded delegate using the same NVIDIA NIM provider. Its risk profile exposes only `file_read`, `glob_search`, `web_search`, and `web_fetch`; only those four tools are auto-approved. It has no shell, file-write, Git, or delegation tools.
+- `worker` is a separate bounded delegate using the same NVIDIA NIM provider. Its risk profile exposes only `file_read`, `glob_search`, `web_search_tool`, and `web_fetch`; only those four tools are auto-approved. It has no shell, file-write, Git, or delegation tools.
 - The worker can read the ops workspace but has no write access to it.
 - Ops can start a detached worker task with `delegate(background=true)`. ZeroClaw returns a task ID; the ops turn can then answer the user while the background worker continues.
 - Task operations are native: `list_results`, `check_result`, `await_sessions`, and `cancel_task`. Progress includes elapsed time, iteration count, recent tool activity, and the latest tool call.
