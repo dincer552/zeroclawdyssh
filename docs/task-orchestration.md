@@ -26,6 +26,14 @@ OpenClaw's session queue separates four policies: `steer` (inject a new message 
 
 For DYSSH, the immediate win is detached worker delegation plus task IDs, progress, and cancellation. A true ordered inbound-message queue would need a separate per-session dispatcher in the Android/bridge layer with sequence numbers, pending/running/completed/cancelled states, bounded concurrency, and explicit user-visible queue controls. It should be a separate follow-up rather than confusing ZeroClaw's background task store with a message queue.
 
+## Lessons from other agent runtimes
+
+- **OpenClaw:** separates active-turn steering from a FIFO follow-up queue, batching compatible messages (`collect`) and explicit interruption (`interrupt`). For DYSSH, a future queue should default to FIFO follow-up; a collect mode can merge quick, related messages after a short quiet period. A stop button should cancel the active task rather than silently replacing it.
+- **AutoGen:** supports both a manager-controlled sequential group chat and concurrent processors. The first is useful for ordered specialist handoffs; the second is useful only for independent subtasks. On this VM, one read-only worker is a safer starting point than a large concurrent agent team.
+- **LangGraph:** persists graph checkpoints and node writes so a workflow can resume from a saved step. ZeroClaw's task control plane records lifecycle and progress, but does not checkpoint the model's internal execution. If resumable multi-step work becomes essential, a future workflow layer needs explicit step checkpoints and idempotent side effects.
+
+These patterns inform the next DYSSH queue phase; they are not claims that those capabilities already exist in the current bridge.
+
 ## Apply and rollback
 
 Run `scripts/apply-task-orchestration.sh` on the VM as `azureuser`. It:
