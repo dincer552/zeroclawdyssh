@@ -44,10 +44,10 @@ class TaskOrchestrationTests(unittest.TestCase):
         worker = config["agents"]["worker"]
         self.assertEqual(worker["workspace"]["access"]["ops"], "read")
         risk = config["risk_profiles"]["worker_readonly"]
-        self.assertEqual(set(risk["allowed_tools"]), {"file_read", "glob_search", "web_search_tool", "web_fetch"})
+        self.assertEqual(set(risk["allowed_tools"]), {"file_read", "glob_search", "web_search_tool_tool", "web_fetch"})
         self.assertTrue(risk["workspace_only"])
         self.assertEqual(risk["allowed_commands"], [])
-        self.assertEqual(set(risk["auto_approve"]), {"file_read", "glob_search", "web_search_tool", "web_fetch"})
+        self.assertEqual(set(risk["auto_approve"]), {"file_read", "glob_search", "web_search_tool_tool", "web_fetch"})
         self.assertEqual(risk["delegation_policy"]["mode"], "forbidden")
 
     def test_patch_is_idempotent(self):
@@ -64,7 +64,7 @@ class TaskOrchestrationTests(unittest.TestCase):
         self.assertTrue(config["runtime_profiles"]["ops"]["parallel_tools"])
         self.assertEqual(config["agents"]["worker"]["workspace"]["access"]["ops"], "read")
         self.assertEqual(set(config["risk_profiles"]["worker_readonly"]["auto_approve"]),
-                         {"file_read", "glob_search", "web_search", "web_fetch"})
+                         {"file_read", "glob_search", "web_search_tool", "web_fetch"})
 
 
     def test_refuses_to_replace_existing_delegate_roster(self):
