@@ -1,0 +1,53 @@
+# Task orchestration additions for ZeroClaw 0.9.0.
+# This is a reference snippet; use scripts/apply-task-orchestration.sh to merge safely.
+
+[agents.ops]
+delegate_same_risk_profile = false
+delegates = [{ agent = "worker", mode = "bounded" }]
+
+[risk_profiles.ops.delegation_policy]
+mode = "allow"
+
+[runtime_profiles.ops]
+max_tool_iterations = 8
+max_execution_tree_iterations = 12
+parallel_tools = true
+
+[agents.worker]
+enabled = true
+model_provider = "nvidia.nim"
+risk_profile = "worker_readonly"
+runtime_profile = "worker"
+delegate_same_risk_profile = false
+
+[agents.worker.workspace.access]
+ops = "read"
+
+[risk_profiles.worker_readonly]
+level = "supervised"
+workspace_only = true
+allowed_commands = []
+allowed_roots = []
+forbidden_paths = ["/etc", "/root"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+auto_approve = []
+always_ask = []
+allowed_tools = ["file_read", "glob_search", "web_search", "web_fetch"]
+excluded_tools = ["shell", "file_write", "file_edit", "delegate", "spawn_subagent", "git_operations", "git_forge"]
+
+[risk_profiles.worker_readonly.delegation_policy]
+mode = "forbidden"
+
+[runtime_profiles.worker]
+agentic = true
+max_tool_iterations = 8
+max_execution_tree_iterations = 10
+max_actions_per_hour = 8
+max_cost_per_day_cents = 250
+agentic_timeout_secs = 300
+shell_timeout_secs = 15
+max_context_tokens = 16000
+max_tool_result_chars = 12000
+max_history_messages = 20
+parallel_tools = true
