@@ -10,7 +10,7 @@ This repository intentionally remains **public**. Therefore it must contain only
 - sanitized example configuration with placeholder values,
 - documentation that contains no private infrastructure details.
 
-**Never commit live VM configuration, workspace contents, agent memory, chat history, SQLite databases, logs, runtime state, hostnames/IPs, user data, credentials, API keys, tokens, SSH keys, certificates or private endpoints.** The VM's actual configuration stays on the VM. The repository may hold only a manually reviewed template with placeholders.
+**Never commit live VM configuration, workspace contents, agent memory, chat history, SQLite databases, logs, runtime state, hostnames/IPs, user data, credentials, API keys, tokens, SSH keys, certificates or private endpoints.** The VM's actual configuration stays on the VM. The repository may hold only a sanitized template with placeholders; the export script stages an explicit three-file allowlist and automatically commits/pushes it to main.
 
 ## Current VM baseline (from read-only audit, 2026-12-04)
 
@@ -34,6 +34,16 @@ The inventory did not find a source checkout in the usual locations. The install
 5. Develop and test changes in this repository, pin the upstream revision, and deploy only a reviewed commit over SSH.
 6. Back up the live binary and configuration locally on the VM before deployment.
 7. Verify service health and a smoke test; retain a tested rollback path.
+
+## Task orchestration
+
+Long read-only tasks use ZeroClaw's native background-delegation control plane. `ops` hands these to a bounded `worker` agent, returns the task ID immediately, and stays available for new requests. The worker can read the ops workspace but cannot write files, run shell commands, or use Git. This is task management, not a FIFO message queue; daemon restarts do not resume an interrupted model execution. See [task orchestration](docs/task-orchestration.md).
+
+Apply the reviewed ZeroClaw 0.9.0 configuration and bridge update from the VM:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts/apply-task-orchestration.sh | bash
+```
 
 ## First inventory
 
