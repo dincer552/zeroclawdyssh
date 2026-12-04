@@ -1,0 +1,116 @@
+# Sanitized template exported from the VM. All secret/private values are placeholders.
+schema_version = 4
+
+[tools]
+optional = ["*"]
+
+[providers.models.nvidia.default]
+api_key = "REDACTED_FOR_PUBLIC_REPOSITORY"
+model = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+
+[runtime_profiles.ops]
+agentic = true
+deferred_builtin_tools = false
+max_actions_per_hour = 20
+max_cost_per_day_cents = 500
+max_delegation_depth = 0
+max_tool_iterations = 3
+shell_timeout_secs = 60
+strict_tool_parsing = false
+
+[agents.ops]
+acp_enable_mcp = false
+delegate_same_risk_profile = true
+enabled = true
+model_provider = "nvidia.nim"
+risk_profile = "ops"
+runtime_profile = "ops"
+
+[runtime_profiles.ops.context_compression]
+enabled = false
+identifier_policy = "strict"
+max_passes = 3
+protect_first_n = 3
+protect_last_n = 4
+source_max_chars = 50000
+summary_max_chars = 4000
+threshold_ratio = 0.5
+timeout_secs = 60
+tool_result_retrim_chars = 2000
+
+[providers.models.nvidia.nim]
+uri = "REDACTED_FOR_PUBLIC_REPOSITORY"
+model = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+timeout_secs = 120
+api_key = "REDACTED_FOR_PUBLIC_REPOSITORY"
+
+[runtime_profiles.ops.eval]
+enabled = false
+max_retries = 1
+min_quality_score = 0.5
+
+[agents.ops.a2a]
+published = true
+
+[runtime_profiles.ops.history_pruning]
+collapse_tool_results = true
+enabled = false
+keep_recent = 4
+max_tokens = "REDACTED_FOR_PUBLIC_REPOSITORY"
+
+[agents.ops.identity]
+format = "openclaw"
+
+[runtime_profiles.ops.thinking]
+default_level = "medium"
+display = "off"
+native_thinking = false
+
+[risk_profiles.ops]
+allowed_commands = ["*"]
+auto_approve = ["*"]
+block_high_risk_commands = false
+forbidden_paths = []
+level = "full"
+require_approval_for_medium_risk = false
+workspace_only = false
+always_ask = []
+
+[runtime_profiles.ops.tool_receipts]
+enabled = false
+inject_system_prompt = true
+show_in_response = false
+
+[agents.ops.memory]
+backend = "sqlite"
+
+[risk_profiles.ops.delegation_policy]
+mode = "forbidden"
+
+[gateway]
+paired_tokens = "REDACTED_FOR_PUBLIC_REPOSITORY"
+
+[a2a]
+
+[a2a.server]
+bind = "REDACTED_FOR_PUBLIC_REPOSITORY"
+enabled = true
+
+[runtime_profiles]
+
+[providers]
+
+[agents.ops.precheck]
+enabled = true
+timeout_secs = 5
+
+[providers.models]
+
+[agents.ops.workspace]
+unrestricted_filesystem = false
+
+[providers.models.nvidia]
+
+[agents]
+
+[risk_profiles]
