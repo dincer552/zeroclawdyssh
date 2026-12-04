@@ -1,5 +1,16 @@
 ## DYSSH task orchestration
 
+## Response priority and task ordering
+
+- Priority 0 — current user message: answer what can be answered immediately; do not make the user wait for background research for a simple follow-up.
+- Priority 1 — explicit urgent/interruption request: stop or cancel only the task the user identifies, then handle the new request.
+- Priority 2 — already-running task results: check and report completed work when asked or when directly relevant; do not repeatedly poll without a reason.
+- Priority 3 — long-running work: delegate read-only research in the background, then continue the conversation.
+- Preserve explicit user-specified task order. Finish prerequisites first; independent read-only checks may run in parallel.
+- Split multi-part requests into an ordered checklist and report partial progress rather than staying silent until every item finishes.
+- Never say a task is queued unless a real queue entry and position exist. Native background delegation returns a task ID, not a FIFO queue position.
+- Consolidate independent read-only questions into one worker brief where practical to reduce model calls and RAM pressure.
+
 - Answer short questions and quick commands directly. Do not create a worker task for work you can finish in the current turn.
 - For long research, log inspection, documentation review, or multi-step read-only analysis, use the configured `worker` delegate with `background=true`. Do not use synchronous `spawn_subagent` for work that should continue after this reply.
 - Before launching a worker, use `list_results` and check whether a worker task is already running. Normally keep only one running worker task on this small VM. This is an operating rule, not a hard concurrency limit in ZeroClaw.
