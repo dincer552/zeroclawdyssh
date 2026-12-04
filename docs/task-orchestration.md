@@ -1,0 +1,37 @@
+# DYSSH task orchestration
+
+This deployment uses the native task control plane shipped with the VM's pinned ZeroClaw 0.9.0 build. It does not add Redis, Kafka, Temporal, or a second agent daemon.
+
+## Runtime shape
+
+- `ops` remains the primary agent and keeps its existing tool permissions.
+- `worker` is a separate bounded delegate using the same NVIDIA NIM provider. Its risk profile exposes only `file_read`, `glob_search`, `web_search`, and `web_fetch`; it has no shell, file-write, Git, or delegation tools.
+- The worker can read the ops workspace but has no write access to it.
+- Ops can start a detached worker task with `delegate(background=true)`. ZeroClaw returns a task ID; the ops turn can then answer the user while the background worker continues.
+- Task operations are native: `list_results`, `check_result`, `await_sessions`, and `cancel_task`. Progress includes elapsed time, iteration count, recent tool activity, and the latest tool call.
+
+## Concurrency and ordering
+
+`parallel_tools = true` allows independent tool calls within an agent turn to execute concurrently. It is useful for parallel read-only inspections; writes and service operations must remain sequential.
+
+The ops prompt normally allows one background worker at a time because the VM has roughly 0.9 GiB RAM. That limit is a model instruction, not a hard scheduler-enforced semaphore. A user may explicitly request multiple independent jobs, but this is not intended as an unlimited worker farm.
+
+Important distinction: ZeroClaw's background task control plane persists task identity, status, progress, and result references. It is not a FIFO queue for inbound SSH messages, and a recorded task is not a process checkpoint. If the daemon restarts while work is executing, recovery can mark the task lost; it does not resume the exact model execution. The ops prompt must never tell the user that a new long task is queued when it has not actually been queued.
+
+## Similar-agent design comparison
+
+OpenClaw's session queue separates four policies: `steer` (inject a new message at a safe model boundary), `followup` (run each message after the active turn), `collect` (combine compatible messages after a quiet window), and `interrupt` (cancel the active run and start the newest input). Those are useful patterns, but they are not implemented by ZeroClaw's A2A bridge today. See [OpenClaw queue modes](https://docs.openclaw.ai/concepts/queue).
+
+For DYSSH, the immediate win is detached worker delegation plus task IDs, progress, and cancellation. A true ordered inbound-message queue would need a separate per-session dispatcher in the Android/bridge layer with sequence numbers, pending/running/completed/cancelled states, bounded concurrency, and explicit user-visible queue controls. It should be a separate follow-up rather than confusing ZeroClaw's background task store with a message queue.
+
+## Apply and rollback
+
+Run `scripts/apply-task-orchestration.sh` on the VM as `azureuser`. It:
+
+1. verifies the installed ZeroClaw binary is the reviewed `0.9.0 (6c78ba5)` build and the service is running;
+2. backs up the live config, bridge, and current agent prompts;
+3. merges only the reviewed ops/worker settings and installs the managed prompt sections;
+4. installs the tested bridge and restarts `zeroclaw.service`;
+5. restores the prior files and restarts the old config if the new service does not become active.
+
+The ZeroClaw binary itself is not upgraded by this script.
