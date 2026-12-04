@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import base64
 import json
 import os
@@ -12,6 +13,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 GATEWAY_URL = "http://127.0.0.1:42617"
@@ -87,15 +89,40 @@ def _read_state() -> dict:
     return state if isinstance(state, dict) else {}
 
 
+@contextmanager
+def _state_lock():
+    """Serialize read-modify-write operations across concurrent bridge processes."""
+    lock_file = None
+    try:
+        TOKEN_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(TOKEN_PATH.parent, 0o700)
+        lock_path = TOKEN_PATH.with_name("gateway-token.lock")
+        descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+        lock_file = os.fdopen(descriptor, "r+")
+        os.chmod(lock_path, 0o600)
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        yield
+    except OSError:
+        raise BridgeError("Could not lock the private ZeroClaw state on the VM.") from None
+    finally:
+        if lock_file is not None:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            finally:
+                lock_file.close()
+
+
 def _write_state(state: dict) -> None:
     try:
         TOKEN_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         os.chmod(TOKEN_PATH.parent, 0o700)
-        temporary_path = TOKEN_PATH.with_suffix(".tmp")
+        temporary_path = TOKEN_PATH.with_name(f"{TOKEN_PATH.name}.tmp.{os.getpid()}")
         descriptor = os.open(temporary_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as state_file:
             json.dump(state, state_file, ensure_ascii=False)
             state_file.write("\n")
+            state_file.flush()
+            os.fsync(state_file.fileno())
         os.replace(temporary_path, TOKEN_PATH)
         os.chmod(TOKEN_PATH, 0o600)
     except OSError:
@@ -103,9 +130,10 @@ def _write_state(state: dict) -> None:
 
 
 def _save_token(token: str) -> None:
-    state = _read_state()
-    state["token"] = token
-    _write_state(state)
+    with _state_lock():
+        state = _read_state()
+        state["token"] = token
+        _write_state(state)
 
 
 def _load_token() -> str | None:
@@ -128,14 +156,18 @@ def _load_history() -> list[dict[str, str]]:
 
 
 def _save_exchange(prompt: str, answer: str) -> None:
-    history = _load_history()
-    history.extend([{"role": "user", "text": prompt}, {"role": "assistant", "text": answer}])
-    history = history[-12:]
-    while sum(len(item["text"]) for item in history) > 12000 and len(history) > 2:
-        history.pop(0)
-    state = _read_state()
-    state["history"] = history
-    _write_state(state)
+    # The bridge is invoked as a new process for each SSH request. Lock the
+    # complete read-modify-write sequence so parallel replies cannot overwrite
+    # one another's conversation history.
+    with _state_lock():
+        history = _load_history()
+        history.extend([{"role": "user", "text": prompt}, {"role": "assistant", "text": answer}])
+        history = history[-12:]
+        while sum(len(item["text"]) for item in history) > 12000 and len(history) > 2:
+            history.pop(0)
+        state = _read_state()
+        state["history"] = history
+        _write_state(state)
 
 
 def _with_history(prompt: str) -> str:
