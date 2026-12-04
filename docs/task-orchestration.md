@@ -18,7 +18,7 @@ The ops prompt uses a response-first priority policy: answer the current message
 
 The ops prompt normally allows one background worker at a time because the VM has roughly 0.9 GiB RAM. That limit is a model instruction, not a hard scheduler-enforced semaphore. A user may explicitly request multiple independent jobs, but this is not intended as an unlimited worker farm.
 
-Important distinction: ZeroClaw's background task control plane persists task identity, status, progress, and result references. It is not a FIFO queue for inbound SSH messages, and a recorded task is not a process checkpoint. If the daemon restarts while work is executing, recovery can mark the task lost; it does not resume the exact model execution. The ops prompt must never tell the user that a new long task is queued when it has not actually been queued.
+Important distinction: ZeroClaw persists task lifecycle in `data/control_plane.db`, including task identity, status, progress, and result references. It is not a FIFO queue for inbound SSH messages, and it is not a checkpointed execution engine. The pinned 0.9.0 recovery pass marks prior-process running tasks as `Lost`; it does not replay the interrupted model execution. Completed result artifacts survive restart, but live cancellation handles do not. Check the task status after any daemon restart. The ops prompt must never tell the user that a new long task is queued when it has not actually been queued.
 
 ## Similar-agent design comparison
 
