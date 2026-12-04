@@ -12,6 +12,8 @@ This deployment uses the native task control plane shipped with the VM's pinned 
 
 ## Concurrency and ordering
 
+The ops prompt uses a response-first priority policy: answer the current message immediately where possible, handle explicit interruptions next, check existing task results when relevant, and delegate longer work last. Explicit user-specified task order is preserved. Independent read-only inspections may run in parallel; dependent or side-effecting steps remain ordered.
+
 `parallel_tools = true` allows independent tool calls within an agent turn to execute concurrently. It is useful for parallel read-only inspections; writes and service operations must remain sequential.
 
 The ops prompt normally allows one background worker at a time because the VM has roughly 0.9 GiB RAM. That limit is a model instruction, not a hard scheduler-enforced semaphore. A user may explicitly request multiple independent jobs, but this is not intended as an unlimited worker farm.
