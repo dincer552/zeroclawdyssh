@@ -1,0 +1,33 @@
+name: ZeroClaw bridge validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile bridge and tests
+        run: python -m py_compile bridge/zeroclaw_bridge.py tests/test_zeroclaw_bridge.py
+      - name: Run bridge tests
+        run: |
+          cp bridge/zeroclaw_bridge.py tests/zeroclaw_bridge.py
+          python -m unittest discover -s tests -v
+      - name: Verify no obvious secret files are tracked
+        run: |
+          if git ls-files | grep -Ei '(^|/)(\.env|config\.toml|auth\.json|credentials\.json|.*\.pem|.*\.key|.*\.sqlite3?)$'; then
+            echo "Potential private file tracked"
+            exit 1
+          fi
