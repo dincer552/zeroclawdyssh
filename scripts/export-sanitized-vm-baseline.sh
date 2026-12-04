@@ -1,81 +1,71 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Export reviewed ZeroClaw baseline files to the public repository.
-# Never copies runtime state, databases, logs, memories, tokens or raw config.
-HOME_DIR="${HOME:-$HOME}"
+# Export only the three reviewed public-safe baseline files, then commit/push main.
+HOME_DIR="${HOME:?HOME is required}"
 ZC="$HOME_DIR/.zeroclaw"
 REPO_URL="https://github.com/dincer552/zeroclawdyssh.git"
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/zeroclaw-export.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 if [[ "$(id -u)" -eq 0 ]]; then
-  echo "Run as the ZeroClaw service user, not root."
+  echo "Run as the ZeroClaw service user, not root." >&2
   exit 1
 fi
-command -v git >/dev/null
-command -v python3 >/dev/null
-command -v gh >/dev/null || {
-  echo "GitHub CLI (gh) is required for authenticated push. Install/login first: gh auth login"
-  exit 1
-}
+for command_name in git python3 gh; do
+  command -v "$command_name" >/dev/null || {
+    echo "Missing required command: $command_name" >&2
+    exit 1
+  }
+done
 gh auth status >/dev/null
+[[ -f "$ZC/config.toml" ]] || { echo "ZeroClaw config not found." >&2; exit 1; }
+[[ -f "$ZC/dyssh-zeroclaw-bridge.py" ]] || { echo "VM bridge file not found." >&2; exit 1; }
 
-git clone --depth 1 "$REPO_URL" "$WORK/repo"
+git clone --depth 1 --branch main "$REPO_URL" "$WORK/repo" >/dev/null
 cd "$WORK/repo"
-git switch main
-mkdir -p vm-snapshot/config vm-snapshot/agent-metadata vm-snapshot/bridge
+git pull --ff-only origin main >/dev/null
 
-# Export a redacted TOML template. Sensitive assignments and local bind values are replaced.
+mkdir -p vm-snapshot/config vm-snapshot/bridge
+
+# Parse the live TOML, redact sensitive assignments, and validate the result.
 python3 - "$ZC/config.toml" "$WORK/repo/vm-snapshot/config/config.redacted.toml" <<'PY'
-import re, sys, tomllib
+import re
+import sys
+import tomllib
 from pathlib import Path
 
-src, dst = map(Path, sys.argv[1:])
-text = src.read_text(encoding="utf-8")
-# Parse the live source first; abort on malformed TOML.
-tomllib.loads(text)
-sensitive = re.compile(r"(api[_-]?key|token|secret|password|credential|private[_-]?key|bind|uri)", re.I)
-out=[]
-for line in text.splitlines():
-    m=re.match(r"^(\s*)([A-Za-z0-9_-]+)(\s*=\s*)(.*)$", line)
-    if m and sensitive.search(m.group(2)):
-        out.append(m.group(1)+m.group(2)+m.group(3)+'"REDACTED_FOR_PUBLIC_REPOSITORY"')
-    else:
-        out.append(line)
-redacted="\n".join(out)+"\n"
-# Ensure resulting template remains valid TOML.
-tomllib.loads(redacted)
-dst.write_text(
-    "# Sanitized template exported from the VM. All secret/private values are placeholders.\n"+redacted,
-    encoding="utf-8"
+source, target = map(Path, sys.argv[1:])
+original = source.read_text(encoding="utf-8")
+tomllib.loads(original)
+
+sensitive = re.compile(
+    r"(api[_-]?key|token|secret|password|credential|private[_-]?key|bind|uri)",
+    re.IGNORECASE,
 )
-dst.chmod(0o644)
+output = []
+for line in original.splitlines():
+    match = re.match(r"^(\s*)([A-Za-z0-9_-]+)(\s*=\s*)(.*)$", line)
+    if match and sensitive.search(match.group(2)):
+        output.append(
+            match.group(1) + match.group(2) + match.group(3)
+            + '"REDACTED_FOR_PUBLIC_REPOSITORY"'
+        )
+    else:
+        output.append(line)
+
+redacted = "\n".join(output) + "\n"
+tomllib.loads(redacted)
+target.write_text(
+    "# Sanitized template exported from the VM. All secret/private values are placeholders.\n"
+    + redacted,
+    encoding="utf-8",
+)
+target.chmod(0o644)
 PY
 
-# Export the exact custom bridge used by the running VM.
-if [[ -f "$ZC/dyssh-zeroclaw-bridge.py" ]]; then
-  install -m 644 "$ZC/dyssh-zeroclaw-bridge.py" vm-snapshot/bridge/dyssh-zeroclaw-bridge.py
-fi
-
-# Export only static, non-runtime agent metadata files outside the app checkout.
-# Memory, history, sessions, databases, logs, caches, credentials and workspace are excluded.
-if [[ -d "$ZC/agents/ops" ]]; then
-  find "$ZC/agents/ops" -maxdepth 3 -type f \
-    -not -path "$ZC/agents/ops/workspace/*" \
-    -not -path '*/memory/*' -not -path '*/history/*' -not -path '*/sessions/*' \
-    -not -path '*/logs/*' -not -path '*/cache/*' \
-    -not -iname '*token*' -not -iname '*secret*' -not -iname '*credential*' \
-    -not -iname '*password*' -not -iname '*private*key*' \
-    -not -iname '*.sqlite*' -not -iname '*.db' -not -iname '*.pem' -not -iname '*.key' \
-    \( -iname '*.md' -o -iname '*.toml' -o -iname '*.yaml' -o -iname '*.yml' \) \
-    -print0 | while IFS= read -r -d '' f; do
-      rel="${f#"$ZC/agents/ops/"}"
-      dest="vm-snapshot/agent-metadata/$rel"
-      mkdir -p "$(dirname "$dest")"
-      install -m 644 "$f" "$dest"
-    done
-fi
+install -m 0644 "$ZC/dyssh-zeroclaw-bridge.py" \
+  vm-snapshot/bridge/dyssh-zeroclaw-bridge.py
 
 cat > vm-snapshot/EXPORT-METADATA.md <<EOF
 # Sanitized VM export
@@ -84,33 +74,41 @@ Exported at: $(date -Is)
 ZeroClaw version: $("$HOME_DIR/.cargo/bin/zeroclaw" --version 2>&1 | head -n1)
 Source: VM-local ZeroClaw installation
 
-This snapshot excludes runtime databases, agent memory, chat/session history,
-logs, caches, pairing tokens, API keys, credentials, private keys and the DYSSH
-application checkout. The config template replaces secret and private endpoint
-values with placeholders. Review all files before treating this snapshot as a
-deployable configuration.
+Only the redacted TOML template, bridge source, and this metadata file are
+exported. Runtime databases, agent memory, chat/session history, logs, caches,
+pairing tokens, API keys, credentials, private keys and agent workspaces are
+never copied by this script.
 EOF
 
-echo
-echo "=== REVIEW BEFORE PUSH ==="
-git status --short
-echo
-echo "Potential secret scan:"
-if git grep -n -I -E '(sk-[A-Za-z0-9_-]{12,}|nvapi-[A-Za-z0-9_-]{12,}|Bearer [A-Za-z0-9._-]{16,}|gh[pousr]_[A-Za-z0-9]{20,})' -- vm-snapshot; then
-  echo "Possible credential found. Nothing committed or pushed."
+# Explicit allowlist: never stage the whole snapshot directory or agent metadata.
+git add -- \
+  vm-snapshot/EXPORT-METADATA.md \
+  vm-snapshot/config/config.redacted.toml \
+  vm-snapshot/bridge/dyssh-zeroclaw-bridge.py
+
+# Fail on whitespace errors and recognizable credential formats before pushing.
+git diff --cached --check
+if grep -nE '(nvapi-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|Bearer[[:space:]]+[A-Za-z0-9._~-]{24,})' \
+  vm-snapshot/EXPORT-METADATA.md \
+  vm-snapshot/config/config.redacted.toml \
+  vm-snapshot/bridge/dyssh-zeroclaw-bridge.py; then
+  echo "Credential-like value detected; nothing committed or pushed." >&2
   exit 1
 fi
 
-echo
-echo "Files staged for review (not yet committed):"
-git add vm-snapshot
-git diff --cached --stat
-echo
-echo "Review the staged diff now:"
-git diff --cached
-echo
-echo "If every file is safe, commit and push with:"
-echo "  git commit -m 'Add sanitized ZeroClaw VM baseline'"
-echo "  git push origin main"
-echo
-echo "No live service was restarted or modified."
+if git diff --cached --quiet; then
+  echo "No public-safe VM baseline changes; main is already up to date."
+  exit 0
+fi
+
+GH_LOGIN="$(gh api user --jq .login)"
+GH_ID="$(gh api user --jq .id)"
+git config user.name "$GH_LOGIN"
+git config user.email "${GH_ID}+${GH_LOGIN}@users.noreply.github.com"
+
+git commit -m "Refresh sanitized ZeroClaw VM baseline"
+git push origin main
+
+echo "Sanitized ZeroClaw VM baseline pushed to main."
+echo "Exported paths:"
+git show --pretty=format: --name-only HEAD
