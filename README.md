@@ -1,50 +1,55 @@
 # ZeroClaw DYSSH VM
 
-This repository is the reviewed, version-controlled home for the ZeroClaw installation
-running on the DYSSH Azure VM.
+Public, reviewed source and deployment repository for the ZeroClaw instance used by DYSSH.
 
-## Operating rule
+## Public repository safety policy
 
-1. Inspect the live VM first. Never overwrite the current installation before its paths,
-   version, service unit and active configuration have been recorded.
-2. Export only reviewed, non-secret configuration and custom assets. Do not commit API keys,
-   auth profiles, pairing/gateway tokens, SSH keys, credential files, runtime memory, chat
-   history, SQLite databases, logs or caches.
-3. Review every snapshot diff before it is committed to `main`.
-4. Develop and test a change in this repository, record the ZeroClaw upstream revision and
-   exact VM version, then deploy a pinned commit over the existing SSH/Cloudflare path.
-5. Back up the live config and binary before any deployment. Verify the service and a real
-   smoke test after deployment. Keep a rollback command and previous version.
+This repository intentionally remains **public**. Therefore it must contain only:
+- upstream source references and reviewed code changes,
+- generic installation, audit, test and rollback scripts,
+- sanitized example configuration with placeholder values,
+- documentation that contains no private infrastructure details.
 
-## Important: repository visibility
+**Never commit live VM configuration, workspace contents, agent memory, chat history, SQLite databases, logs, runtime state, hostnames/IPs, user data, credentials, API keys, tokens, SSH keys, certificates or private endpoints.** The VM's actual configuration stays on the VM. The repository may hold only a manually reviewed template with placeholders.
 
-This repository was created as **public**. Change it to **Private** in GitHub
-(Settings → General → Danger Zone → Change repository visibility) before committing any
-VM-specific configuration, prompt, workspace or agent files.
+## Current VM baseline (from read-only audit, 2026-12-04)
 
-## First step: read-only VM inventory
+- Installed binary: `/home/azureuser/.cargo/bin/zeroclaw`
+- Version: `zeroclaw 0.9.0 (6c78ba5)`
+- systemd unit: `/etc/systemd/system/zeroclaw.service`
+- Working directory: `/home/azureuser/.zeroclaw`
+- Service: loaded and running; unit is currently disabled for boot
+- Config file exists at `~/.zeroclaw/config.toml`, mode `600`; contents are intentionally not stored here
+- VM memory: approximately 0.9 GiB RAM, 2 GiB swap
+- Root disk: approximately 61 GiB total, 30% used
 
-Connect to the Azure VM from DYSSH and run:
+The inventory did not find a source checkout in the usual locations. The installed binary is therefore the current runtime baseline; do not assume it matches the latest upstream source.
+
+## Workflow
+
+1. Inspect the live VM before every change. Do not overwrite its current installation.
+2. Keep the live `config.toml`, runtime database, memory and workspace on the VM.
+3. Create a sanitized example/template only after reviewing the actual configuration structure. Replace every secret and private value with placeholders.
+4. Identify the exact upstream ZeroClaw tag/commit corresponding to the installed binary before building or upgrading.
+5. Develop and test changes in this repository, pin the upstream revision, and deploy only a reviewed commit over SSH.
+6. Back up the live binary and configuration locally on the VM before deployment.
+7. Verify service health and a smoke test; retain a tested rollback path.
+
+## First inventory
+
+Read-only audit:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts/audit-zeroclaw-vm.sh | bash
 ```
 
-The script is read-only. It reports the installed ZeroClaw version, service metadata,
-probable config/workspace locations and a filtered file-name inventory. It does not print
-configuration contents, environment values, tokens or private keys, and it does not upload
-anything. Send its output back for review before taking a snapshot.
+The script reports metadata and filtered names only. It does not print config contents or upload anything.
 
-## Repository layout
+## Layout
 
-- `scripts/` — safe inventory, snapshot and deployment helpers.
-- `vm-snapshot/` — reviewed and sanitized VM-specific settings only.
-- `patches/` — reviewed changes against the pinned upstream ZeroClaw revision.
-- `docs/` — deployment notes, inventory results and rollback instructions.
+- `scripts/` — safe audit, snapshot and deployment helpers
+- `vm-snapshot/` — sanitized templates only; never raw VM snapshots
+- `patches/` — reviewed changes against a pinned upstream ZeroClaw revision
+- `docs/` — deployment notes and rollback instructions
 
-The official ZeroClaw project remains the upstream source:
-https://github.com/zeroclaw-labs/zeroclaw
-
-Do not treat a VM snapshot as upstream source code. The live binary version and its upstream
-commit/tag must be identified before deciding whether this repository should carry an
-upstream source mirror, a patch series, or only a configuration overlay.
+Official upstream: https://github.com/zeroclaw-labs/zeroclaw
