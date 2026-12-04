@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -77,9 +78,35 @@ class ZeroClawBridgeTests(unittest.TestCase):
 
     def test_rejects_oversized_prompt_before_pairing(self):
         with patch.object(bridge, "_pair_gateway") as pair:
-            with self.assertRaisesRegex(bridge.BridgeError, "8 KB"):
+            with self.assertRaisesRegex(bridge.BridgeError, "16 KB"):
                 bridge.ask("x" * (bridge.MAX_PROMPT_BYTES + 1))
         pair.assert_not_called()
+
+    def test_history_transcript_uses_real_line_breaks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_path = Path(directory) / "gateway-token.json"
+            with patch.object(bridge, "TOKEN_PATH", token_path):
+                bridge._save_exchange("first question", "first answer")
+                combined = bridge._with_history("next question")
+                self.assertIn(
+                    "Kullanıcı: first question\nAsistan: first answer\n\nYENİ KULLANICI MESAJI:",
+                    combined,
+                )
+
+    def test_parallel_exchange_writes_do_not_lose_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_path = Path(directory) / "gateway-token.json"
+            with patch.object(bridge, "TOKEN_PATH", token_path):
+                def save(index):
+                    bridge._save_exchange(f"question {index}", f"answer {index}")
+
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    list(pool.map(save, range(20)))
+
+                history = bridge._load_history()
+                self.assertEqual(len(history), 12)
+                self.assertTrue(all(history[i]["role"] == "user" for i in range(0, 12, 2)))
+                self.assertTrue(all(history[i]["role"] == "assistant" for i in range(1, 12, 2)))
 
     def test_command_line_emits_json_without_echoing_invalid_input(self):
         output = io.StringIO()
