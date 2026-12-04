@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile bridge and tests
-        run: python -m py_compile bridge/zeroclaw_bridge.py tests/test_zeroclaw_bridge.py
+        run: python -m py_compile bridge/zeroclaw_bridge.py tests/test_zeroclaw_bridge.py scripts/task_orchestration.py tests/test_task_orchestration.py
       - name: Run bridge tests
         run: |
           cp bridge/zeroclaw_bridge.py tests/zeroclaw_bridge.py
