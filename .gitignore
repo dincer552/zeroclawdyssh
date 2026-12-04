@@ -24,7 +24,7 @@
 **/config.json
 !**/config.example.toml
 !**/config.example.json
-!vm-snapshot/config.redacted.toml
+!vm-snapshot/config/config.redacted.toml
 
 # Runtime/private state
 **/*.sqlite
