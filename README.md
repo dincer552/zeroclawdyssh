@@ -14,12 +14,12 @@ This repository intentionally remains **public**. Therefore it must contain only
 
 ## Current VM baseline (from read-only audit, 2026-12-04)
 
-- Installed binary: `/home/azureuser/.cargo/bin/zeroclaw`
+- Installed binary: Cargo user installation
 - Version: `zeroclaw 0.9.0 (6c78ba5)`
-- systemd unit: `/etc/systemd/system/zeroclaw.service`
-- Working directory: `/home/azureuser/.zeroclaw`
+- systemd unit: system-level ZeroClaw service
+- Working directory: user's ZeroClaw data directory
 - Service: loaded and running; unit is currently disabled for boot
-- Config file exists at `~/.zeroclaw/config.toml`, mode `600`; contents are intentionally not stored here
+- Config file exists with owner-only permissions; contents are intentionally not stored here
 - VM memory: approximately 0.9 GiB RAM, 2 GiB swap
 - Root disk: approximately 61 GiB total, 30% used
 
