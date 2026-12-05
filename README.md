@@ -95,6 +95,14 @@ The private VM-side bridge retains at most 120 messages (60 user/assistant excha
 
 This stored history is on the VM in the existing private bridge state file. No chat history is committed to this public repository or included in release archives.
 
+## Zero AI köprü sağlık durumu
+
+Android uygulaması bridge'in `--status` komutunu mevcut SSH profili üzerinden çalıştırarak köprü sürümünü, dosyanın çalıştırılabilirliğini, updater timer'ını, son updater sonucunu ve ZeroClaw servis durumunu sorgulayabilir. Bu salt okunur sorgu hiçbir servisi yeniden başlatmaz ve modele istek göndermez.
+
+Updater her kontrolün sonucunu `~/.local/state/zeroclawdyssh-updater/status.json` dosyasına atomik olarak yazar. Dosyada yalnızca kontrol zamanı, kurulu/hedef sürüm, başarı/hata kodu ve kısa güvenli hata özeti bulunur; token, anahtar, prompt veya yanıt kaydedilmez. Dosya ve durum dizini yalnızca VM kullanıcısına açıktır.
+
+Uçtan uca model yanıtı ayrı olarak, yalnızca kullanıcının başlattığı “Yanıtı test et” eylemiyle kontrol edilir. Test özel geçici bir conversation kimliği kullanır ve tamamlanınca geçmişi siler.
+
 ## Automatic ZeroClaw DYSSH updates
 
 Install the updater on the VM as the normal SSH user (for example, azureuser):
