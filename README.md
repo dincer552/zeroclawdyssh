@@ -45,6 +45,27 @@ Apply the reviewed ZeroClaw 0.9.0 configuration and bridge update from the VM:
 curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts/apply-task-orchestration.sh | bash
 ```
 
+## DYSSH agent status and restart controls
+
+After the task-orchestration configuration has been applied, run this second installer on the VM as the same non-root SSH user that DYSSH uses (normally `azureuser`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts/install-agent-controls.sh | bash
+```
+
+The installer:
+- reads the actual installed `zeroclaw --version` and records the integration package version and source commit;
+- installs a read-only status command at `/usr/local/libexec/dyssh-zeroclaw-agent-control.py`;
+- installs one narrowly scoped sudoers rule that permits only restarting `zeroclaw.service` through that root-owned helper;
+- validates the sudoers file and runs a status smoke test;
+- does **not** restart ZeroClaw, change the live config, or replace the Android task API.
+
+DYSSH displays the live ZeroClaw version, service state, integration version and source commit. The Restart button requires confirmation and uses the restricted helper. If the helper has not been installed, status and restart controls report that clearly.
+
+### Important API boundary
+
+The current DYSSH Android client calls `/opt/dyssh-ai/agent.py api` for chat and task operations. That API implementation is **not present in this public repository**. The file `bridge/zeroclaw_bridge.py` is a separate ZeroClaw A2A command-line bridge; it is not a substitute for the Android task API and does not implement the `chat.*` / `task.*` JSON actions. Do not overwrite or remove the VM's existing `/opt/dyssh-ai/agent.py` while deploying this repository. Its source and task-store contract must be audited separately before changing it.
+
 ## First inventory
 
 Read-only audit:
