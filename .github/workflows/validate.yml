@@ -20,10 +20,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile bridge and tests
-        run: python -m py_compile bridge/zeroclaw_bridge.py tests/test_zeroclaw_bridge.py scripts/task_orchestration.py tests/test_task_orchestration.py
+        run: python -m py_compile bridge/zeroclaw_bridge.py tests/test_zeroclaw_bridge.py scripts/task_orchestration.py tests/test_task_orchestration.py scripts/dyssh_agent_control.py tests/test_dyssh_agent_control.py
       - name: Check deployment scripts
-        run: bash -n scripts/apply-task-orchestration.sh scripts/export-sanitized-vm-baseline.sh
-      - name: Run bridge tests
+        run: bash -n scripts/apply-task-orchestration.sh scripts/install-agent-controls.sh scripts/export-sanitized-vm-baseline.sh
+      - name: Run integration tests
         run: |
           cp bridge/zeroclaw_bridge.py tests/zeroclaw_bridge.py
           python -m unittest discover -s tests -v
