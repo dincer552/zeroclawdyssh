@@ -331,7 +331,10 @@ def ask(prompt: str, conversation_id: str = "default") -> dict:
     if not answer:
         raise BridgeError("ZeroClaw ops returned an empty response.")
     _save_exchange(prompt, answer, conversation_id)
-    return {"ok": True, "response": answer, "conversation_id": conversation_id}
+    result = {"ok": True, "response": answer}
+    if conversation_id != "default":
+        result["conversation_id"] = conversation_id
+    return result
 
 
 def main() -> int:
