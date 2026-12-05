@@ -118,6 +118,7 @@ def status_payload() -> dict[str, Any]:
         "integration_version": CONTROL_VERSION,
         "dyssh_agent_version": dyssh_version or "unknown",
         "dyssh_agent_source_ref": str(dyssh_manifest.get("source_ref", "unknown")),
+        "dyssh_agent_source_commit": str(dyssh_manifest.get("source_commit", "unknown")),
         "dyssh_agent_installed_at": str(dyssh_manifest.get("installed_at_utc", "unknown")),
         "dyssh_agent_fingerprint": dyssh_fingerprint,
         "dyssh_agent_service_state": dyssh_properties.get("ActiveState", "unknown"),
