@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing semantic version tag (for example v1.0.0)
+        description: New semantic version tag for a manual release (for example v1.1.200)
         required: true
         type: string
 
