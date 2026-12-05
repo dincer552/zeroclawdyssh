@@ -19,6 +19,10 @@ from pathlib import Path
 GATEWAY_URL = "http://127.0.0.1:42617"
 AGENT_ALIAS = "ops"
 MAX_PROMPT_BYTES = 16384
+DEFAULT_HISTORY_PAGE_SIZE = 12
+MAX_HISTORY_PAGE_SIZE = 40
+MAX_STORED_HISTORY_MESSAGES = 120
+MAX_STORED_HISTORY_CHARS = 64_000
 REQUEST_TIMEOUT_SECONDS = 270
 HOME = Path.home()
 ZEROCLAW_BINARY = HOME / ".cargo" / "bin" / "zeroclaw"
@@ -143,7 +147,7 @@ def _load_token() -> str | None:
     return token
 
 
-def _load_history(conversation_id: str = "default") -> list[dict[str, str]]:
+def _load_all_history(conversation_id: str = "default") -> list[dict[str, str]]:
     state = _read_state()
     if conversation_id == "default":
         history = state.get("history", [])
@@ -152,25 +156,71 @@ def _load_history(conversation_id: str = "default") -> list[dict[str, str]]:
         history = conversations.get(conversation_id, []) if isinstance(conversations, dict) else []
     if not isinstance(history, list):
         return []
-    return [
-        item for item in history[-12:]
+    messages = [
+        {"role": item["role"], "text": item["text"]}
+        for item in history
         if isinstance(item, dict)
         and item.get("role") in {"user", "assistant"}
         and isinstance(item.get("text"), str)
     ]
+    # History is persisted as complete user/assistant exchanges. Drop any
+    # malformed legacy edge records so pagination never starts mid-exchange.
+    while messages and messages[0]["role"] != "user":
+        messages.pop(0)
+    if len(messages) % 2:
+        messages.pop()
+    return messages
+
+
+def _load_history(conversation_id: str = "default") -> list[dict[str, str]]:
+    """Return only the recent context window sent back to ZeroClaw."""
+    history = _load_all_history(conversation_id)[-12:]
+    if history and history[0]["role"] != "user":
+        history = history[1:]
+    while sum(len(item["text"]) for item in history) > 12_000 and len(history) > 2:
+        history = history[2:]
+    return history
+
+
+def history_page(conversation_id: str = "default", limit: int = DEFAULT_HISTORY_PAGE_SIZE, before: int | None = None) -> dict:
+    conversation_id = _normalize_conversation_id(conversation_id)
+    try:
+        page_size = max(2, min(MAX_HISTORY_PAGE_SIZE, int(limit)))
+        cursor = None if before is None else max(0, int(before))
+    except (TypeError, ValueError):
+        raise BridgeError("The history page cursor or size is invalid.") from None
+    if page_size % 2:
+        page_size -= 1
+
+    history = _load_all_history(conversation_id)
+    end = len(history) if cursor is None else min(cursor, len(history))
+    if end % 2:
+        end -= 1
+    start = max(0, end - page_size)
+    if start % 2:
+        start -= 1
+    messages = history[start:end]
+    has_more = start > 0
+    return {
+        "ok": True,
+        "messages": messages,
+        "has_more": has_more,
+        "next_cursor": start if has_more else None,
+        "total_messages": len(history),
+    }
 
 
 def _save_exchange(prompt: str, answer: str, conversation_id: str = "default") -> None:
-    # The bridge is invoked as a new process for each SSH request. Lock the
-    # complete read-modify-write sequence so parallel replies cannot overwrite
-    # one another's conversation history.
+    # Lock the complete read-modify-write sequence so parallel replies cannot
+    # overwrite one another's conversation history.
     with _state_lock():
         state = _read_state()
-        history = _load_history(conversation_id)
+        history = _load_all_history(conversation_id)
         history.extend([{"role": "user", "text": prompt}, {"role": "assistant", "text": answer}])
-        history = history[-12:]
-        while sum(len(item["text"]) for item in history) > 12000 and len(history) > 2:
-            history.pop(0)
+        while len(history) > MAX_STORED_HISTORY_MESSAGES or (
+            sum(len(item["text"]) for item in history) > MAX_STORED_HISTORY_CHARS and len(history) > 2
+        ):
+            history = history[2:]
         if conversation_id == "default":
             state["history"] = history
         else:
@@ -342,12 +392,14 @@ def main() -> int:
     parser.add_argument("--prompt-b64")
     parser.add_argument("--conversation-id", default="default")
     parser.add_argument("--history", action="store_true")
+    parser.add_argument("--limit", type=int, default=DEFAULT_HISTORY_PAGE_SIZE)
+    parser.add_argument("--before", type=int)
     parser.add_argument("--delete-conversation", action="store_true")
     args = parser.parse_args()
     try:
         conversation_id = _normalize_conversation_id(args.conversation_id)
         if args.history:
-            result = {"ok": True, "messages": _load_history(conversation_id)}
+            result = history_page(conversation_id, args.limit, args.before)
         elif args.delete_conversation:
             result = delete_conversation(conversation_id)
         elif not args.prompt_b64:
