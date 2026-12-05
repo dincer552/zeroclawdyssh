@@ -3,6 +3,8 @@ name: ZeroClaw DYSSH release
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -11,10 +13,24 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate scripts and tests
+        run: |
+          python -m py_compile scripts/task_orchestration.py scripts/dyssh_agent_control.py
+          python -m unittest discover -s tests -v
+          bash -n scripts/apply-task-orchestration.sh scripts/install-agent-controls.sh scripts/deploy-dyssh-zeroclaw-vm.sh scripts/migrate-native-websocket.sh
+
   release:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
