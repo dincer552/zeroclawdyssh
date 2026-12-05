@@ -20,7 +20,7 @@ The Gateway stays bound to loopback. Do not open port 42617 in the Azure NSG. Cl
 Run this only after the new DYSSH APK has successfully connected to the Gateway:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/cleanup/remove-legacy-bridge/scripts/migrate-native-websocket.sh | bash
+curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts/migrate-native-websocket.sh | bash
 ```
 
 The migration:
