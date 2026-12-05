@@ -62,9 +62,17 @@ def set_value(source, table, key, value):
     else:
         lines.insert(end, f"{key} = {value}")
     return "\n".join(lines).rstrip() + "\n"
+text = set_value(text, "gateway", "host", '"127.0.0.1"')
+text = set_value(text, "gateway", "port", "42617")
+text = set_value(text, "gateway", "require_pairing", "true")
+text = set_value(text, "gateway", "allow_public_bind", "false")
 text = set_value(text, "a2a.server", "enabled", "false")
 text = set_value(text, "agents.ops.a2a", "published", "false")
 parsed = tomllib.loads(text)
+if parsed["gateway"]["host"] != "127.0.0.1" or parsed["gateway"]["port"] != 42617:
+    raise SystemExit("Gateway must stay bound to 127.0.0.1:42617.")
+if parsed["gateway"]["require_pairing"] is not True or parsed["gateway"]["allow_public_bind"] is not False:
+    raise SystemExit("Gateway pairing/public-bind security settings are invalid.")
 if parsed["a2a"]["server"]["enabled"] is not False:
     raise SystemExit("A2A server did not validate as disabled.")
 if parsed["agents"]["ops"]["a2a"]["published"] is not False:
