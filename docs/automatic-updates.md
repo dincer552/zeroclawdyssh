@@ -28,4 +28,4 @@ journalctl --user -u zeroclawdyssh-updater.service -n 50 --no-pager
 cat ~/.local/state/zeroclawdyssh-updater
 ```
 
-Push a semantic version tag to main to publish a release. The release workflow archive includes the bridge, updater, and installer scripts. Updating main alone does not deploy to VMs; only a published stable Release is installed. This updater updates ZeroClaw integration only, not the separate DYSSH Android app or private DYSSH VM agent.
+Every successful update to main runs validation and publishes a new stable release automatically. The release workflow archive includes the bridge, updater, and installer scripts. The VM updater installs that release on its next 60-second check. This updater updates ZeroClaw integration only, not the separate DYSSH Android app or private DYSSH VM agent.
