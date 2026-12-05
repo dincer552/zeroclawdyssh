@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import base64
 import fcntl
 import json
@@ -27,6 +28,9 @@ REQUEST_TIMEOUT_SECONDS = 270
 HOME = Path.home()
 ZEROCLAW_BINARY = HOME / ".cargo" / "bin" / "zeroclaw"
 TOKEN_PATH = HOME / ".zeroclaw" / "dyssh-android" / "gateway-token.json"
+BRIDGE_PATH = HOME / ".zeroclaw" / "dyssh-zeroclaw-bridge.py"
+UPDATER_STATE_PATH = HOME / ".local" / "state" / "zeroclawdyssh-updater" / "installed-version"
+UPDATER_STATUS_PATH = HOME / ".local" / "state" / "zeroclawdyssh-updater" / "status.json"
 
 
 class BridgeError(Exception):
@@ -286,8 +290,7 @@ def _pair_gateway() -> str:
 def _response_text(response: dict) -> str:
     error = response.get("error")
     if isinstance(error, dict):
-        message = error.get("message")
-        raise BridgeError(f"ZeroClaw A2A error: {message}" if isinstance(message, str) else "ZeroClaw A2A request failed.")
+        raise BridgeError("ZeroClaw A2A/model request returned an error.") from None
     result = response.get("result")
     if not isinstance(result, dict):
         raise BridgeError("ZeroClaw ops returned no result.")
@@ -387,18 +390,76 @@ def ask(prompt: str, conversation_id: str = "default") -> dict:
     return result
 
 
+
+def _systemctl_properties(unit: str, *, user: bool = False) -> dict[str, str]:
+    command = ["/bin/systemctl"]
+    if user:
+        command.append("--user")
+    command.extend(["show", unit, "--no-pager", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "LastTriggerUSec", "-p", "NextElapseUSecRealtime"])
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=8, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return {"LoadState": "unknown", "ActiveState": "unknown"}
+    if completed.returncode != 0:
+        return {"LoadState": "unknown", "ActiveState": "unknown"}
+    values: dict[str, str] = {}
+    for line in completed.stdout.splitlines():
+        key, separator, value = line.partition("=")
+        if separator:
+            values[key] = value
+    return values
+
+
+def bridge_status() -> dict:
+    try:
+        bridge_version = UPDATER_STATE_PATH.read_text(encoding="utf-8").strip() or "unknown"
+    except OSError:
+        bridge_version = "unknown"
+    try:
+        updater_status = json.loads(UPDATER_STATUS_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        updater_status = {}
+    if not isinstance(updater_status, dict):
+        updater_status = {}
+
+    updater_timer = _systemctl_properties("zeroclawdyssh-updater.timer", user=True)
+    zero_service = _systemctl_properties("zeroclaw.service")
+    bridge_exists = BRIDGE_PATH.is_file()
+    bridge_runnable = bridge_exists and os.access(BRIDGE_PATH, os.R_OK) and Path(sys.executable).is_file()
+    return {
+        "ok": True,
+        "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "bridge_version": bridge_version,
+        "bridge_file_exists": bridge_exists,
+        "bridge_runnable": bridge_runnable,
+        "updater_timer_state": updater_timer.get("ActiveState", "unknown"),
+        "updater_timer_last_trigger": updater_timer.get("LastTriggerUSec", "unknown"),
+        "updater_timer_next_trigger": updater_timer.get("NextElapseUSecRealtime", "unknown"),
+        "updater_last_result": str(updater_status.get("result", "unknown")),
+        "updater_last_check": str(updater_status.get("checked_at", "unknown")),
+        "updater_target_version": str(updater_status.get("target_version", "unknown")),
+        "updater_error_code": str(updater_status.get("error_code", ""))[:80],
+        "updater_error_summary": str(updater_status.get("error_summary", ""))[:240],
+        "zeroclaw_service_state": zero_service.get("ActiveState", "unknown"),
+        "zeroclaw_service_loaded": zero_service.get("LoadState") == "loaded",
+        "zeroclaw_service_active": zero_service.get("ActiveState") == "active",
+    }
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--prompt-b64")
     parser.add_argument("--conversation-id", default="default")
     parser.add_argument("--history", action="store_true")
+    parser.add_argument("--status", action="store_true")
     parser.add_argument("--limit", type=int, default=DEFAULT_HISTORY_PAGE_SIZE)
     parser.add_argument("--before", type=int)
     parser.add_argument("--delete-conversation", action="store_true")
     args = parser.parse_args()
     try:
         conversation_id = _normalize_conversation_id(args.conversation_id)
-        if args.history:
+        if args.status:
+            result = bridge_status()
+        elif args.history:
             result = history_page(conversation_id, args.limit, args.before)
         elif args.delete_conversation:
             result = delete_conversation(conversation_id)
