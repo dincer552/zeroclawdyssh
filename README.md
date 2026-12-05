@@ -54,17 +54,23 @@ curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/script
 ```
 
 The installer:
-- reads the actual installed `zeroclaw --version` and records the integration package version and source commit;
+- reads both installed runtimes: `dyssh-ai-agent.service` and `zeroclaw.service`;
+- reports the DYSSH agent's explicit version, install reference and live source-file SHA-256 fingerprint;
+- reports the actual `zeroclaw --version`, service state and source commit;
 - installs a read-only status command at `/usr/local/libexec/dyssh-zeroclaw-agent-control.py`;
-- installs one narrowly scoped sudoers rule that permits only restarting `zeroclaw.service` through that root-owned helper;
-- validates the sudoers file and runs a status smoke test;
-- does **not** restart ZeroClaw, change the live config, or replace the Android task API.
+- adds exact sudoers command rules for restarting only `dyssh-ai-agent.service` or `zeroclaw.service` through that root-owned helper;
+- validates sudoers and runs a status smoke test;
+- does **not** restart either service or replace either runtime during installation.
 
-DYSSH displays the live ZeroClaw version, service state, integration version and source commit. The Restart button requires confirmation and uses the restricted helper. If the helper has not been installed, status and restart controls report that clearly.
+The Android screen shows the DYSSH AI Agent version and service state as the primary runtime, and ZeroClaw as a separate service. Its restart button targets `dyssh-ai-agent.service`, which is the service used by the current Android chat/task API. It does not silently restart ZeroClaw.
 
-### Important API boundary
+### Runtime architecture and task queue
 
-The current DYSSH Android client calls `/opt/dyssh-ai/agent.py api` for chat and task operations. That API implementation is **not present in this public repository**. The file `bridge/zeroclaw_bridge.py` is a separate ZeroClaw A2A command-line bridge; it is not a substitute for the Android task API and does not implement the `chat.*` / `task.*` JSON actions. Do not overwrite or remove the VM's existing `/opt/dyssh-ai/agent.py` while deploying this repository. Its source and task-store contract must be audited separately before changing it.
+The current Android chat/task path uses `/opt/dyssh-ai/agent.py api`, sourced from the private `dincer552/dyssh` repository's `vm-agent/` directory. That agent calls NVIDIA NIM directly and stores chats, tasks, events and checkpoints in SQLite under `/var/lib/dyssh-ai`. The public `bridge/zeroclaw_bridge.py` is a separate A2A bridge to ZeroClaw; it is not currently the Android chat/task API. Therefore the two services are presently separate runtimes, not one unified ZeroClaw agent.
+
+The DYSSH VM agent has a persistent FIFO queue. Its worker now allows up to two active tasks, keeps tasks from the same conversation sequential, and serializes local shell commands to avoid competing builds/administration commands. On service restart, checkpoint recovery re-queues unfinished DYSSH tasks; interrupted tool calls are reconciled rather than blindly replayed. The ZeroClaw native delegation control plane has different recovery semantics: its interrupted tasks may become lost. The Android UI makes this distinction visible.
+
+Do not overwrite or remove `/opt/dyssh-ai/agent.py` or its SQLite database while deploying the public ZeroClaw repository. Update the private DYSSH VM agent only with its own reviewed installer and backup/rollback procedure.
 
 ## First inventory
 
