@@ -5,7 +5,7 @@ fail(){ echo "DEPLOY FAILED: $*" >&2; exit 1; }
 command -v curl >/dev/null || fail "curl is required."
 command -v sudo >/dev/null || fail "sudo is required."
 
-RAW="https://raw.githubusercontent.com/dincer552/zeroclawdyssh/cleanup/remove-legacy-bridge/scripts"
+RAW="https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts"
 echo "[1/2] Removing the retired A2A bridge and updater..."
 curl -fsSL "$RAW/migrate-native-websocket.sh" | bash
 
