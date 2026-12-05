@@ -72,8 +72,11 @@ git clone --depth 1 --branch main "$REPOSITORY" "$WORK_DIR/repo" >/dev/null
 REPO_DIR="$WORK_DIR/repo"
 python3 -m py_compile \
   "$REPO_DIR/scripts/task_orchestration.py" \
+  "$REPO_DIR/scripts/dyssh_agent_control.py" \
   "$REPO_DIR/bridge/zeroclaw_bridge.py"
 bash -n "$REPO_DIR/scripts/apply-task-orchestration.sh"
+bash -n "$REPO_DIR/scripts/install-agent-controls.sh"
+python3 -m unittest discover -s "$REPO_DIR/tests" -v
 
 # From this point every failure restores the original config, bridge, and prompts.
 APPLIED=1
