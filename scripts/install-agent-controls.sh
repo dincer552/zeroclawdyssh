@@ -89,8 +89,7 @@ with open(path, "w", encoding="utf-8") as target:
     target.write("\n")
 PY
 
-printf '%s ALL=(root) NOPASSWD: %s %s restart-dyssh-agent\n%s ALL=(root) NOPASSWD: %s %s restart-zeroclaw\n' \
-  "$SSH_USER" "$PYTHON" "$CONTROL_PATH" \
+printf '%s ALL=(root) NOPASSWD: %s %s restart-zeroclaw\n' \
   "$SSH_USER" "$PYTHON" "$CONTROL_PATH" > "$WORK_DIR/sudoers"
 chmod 0440 "$WORK_DIR/sudoers"
 sudo visudo -cf "$WORK_DIR/sudoers"
@@ -111,10 +110,8 @@ import json, sys
 value = json.loads(sys.argv[1])
 if not value.get("ok"):
     raise SystemExit("Agent status smoke test failed: " + str(value.get("error", "unknown error")))
-if value.get("dyssh_agent_version") in (None, "", "unknown"):
-    raise SystemExit("DYSSH AI Agent version was not detected.")
-if not value.get("dyssh_agent_service_loaded"):
-    raise SystemExit("dyssh-ai-agent.service is not installed.")
+if not value.get("zeroclaw_service_loaded"):
+    raise SystemExit("zeroclaw.service is not installed.")
 print("DYSSH AI Agent:", value["dyssh_agent_version"])
 print("DYSSH service:", value.get("dyssh_agent_service_state", "unknown"))
 print("ZeroClaw:", value.get("zeroclaw_version", "not-installed"))
@@ -123,11 +120,10 @@ print("Integration version:", value.get("integration_version", "unknown"))
 PY
 
 CHANGED=0
-echo "DYSSH AI Agent and ZeroClaw status/restart controls installed."
+echo "ZeroClaw-only status/restart control installed."
 echo "SSH user: $SSH_USER"
 echo "Source commit: $SOURCE_COMMIT"
 echo "Backup: $BACKUP_DIR"
 echo "No service restart was performed."
-echo "Restart permissions are limited to:"
-echo "  $PYTHON $CONTROL_PATH restart-dyssh-agent"
+echo "Restart permission is limited to:"
 echo "  $PYTHON $CONTROL_PATH restart-zeroclaw"

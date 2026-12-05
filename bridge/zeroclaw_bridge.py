@@ -143,8 +143,13 @@ def _load_token() -> str | None:
     return token
 
 
-def _load_history() -> list[dict[str, str]]:
-    history = _read_state().get("history", [])
+def _load_history(conversation_id: str = "default") -> list[dict[str, str]]:
+    state = _read_state()
+    if conversation_id == "default":
+        history = state.get("history", [])
+    else:
+        conversations = state.get("conversations", {})
+        history = conversations.get(conversation_id, []) if isinstance(conversations, dict) else []
     if not isinstance(history, list):
         return []
     return [
@@ -155,23 +160,30 @@ def _load_history() -> list[dict[str, str]]:
     ]
 
 
-def _save_exchange(prompt: str, answer: str) -> None:
+def _save_exchange(prompt: str, answer: str, conversation_id: str = "default") -> None:
     # The bridge is invoked as a new process for each SSH request. Lock the
     # complete read-modify-write sequence so parallel replies cannot overwrite
     # one another's conversation history.
     with _state_lock():
-        history = _load_history()
+        state = _read_state()
+        history = _load_history(conversation_id)
         history.extend([{"role": "user", "text": prompt}, {"role": "assistant", "text": answer}])
         history = history[-12:]
         while sum(len(item["text"]) for item in history) > 12000 and len(history) > 2:
             history.pop(0)
-        state = _read_state()
-        state["history"] = history
+        if conversation_id == "default":
+            state["history"] = history
+        else:
+            conversations = state.get("conversations", {})
+            if not isinstance(conversations, dict):
+                conversations = {}
+            conversations[conversation_id] = history
+            state["conversations"] = conversations
         _write_state(state)
 
 
-def _with_history(prompt: str) -> str:
-    history = _load_history()
+def _with_history(prompt: str, conversation_id: str = "default") -> str:
+    history = _load_history(conversation_id)
     if not history:
         return prompt
     transcript = "\n".join(
@@ -259,7 +271,31 @@ def _response_text(response: dict) -> str:
     return "\n".join(texts).strip()
 
 
-def ask(prompt: str) -> dict:
+def _normalize_conversation_id(value: str) -> str:
+    if value == "default":
+        return value
+    try:
+        return str(uuid.UUID(value))
+    except (ValueError, AttributeError):
+        raise BridgeError("The conversation ID is invalid.") from None
+
+
+def delete_conversation(conversation_id: str) -> dict:
+    conversation_id = _normalize_conversation_id(conversation_id)
+    if conversation_id == "default":
+        return {"ok": False, "error": "The default conversation cannot be deleted."}
+    with _state_lock():
+        state = _read_state()
+        conversations = state.get("conversations", {})
+        if isinstance(conversations, dict):
+            conversations.pop(conversation_id, None)
+            state["conversations"] = conversations
+            _write_state(state)
+    return {"ok": True}
+
+
+def ask(prompt: str, conversation_id: str = "default") -> dict:
+    conversation_id = _normalize_conversation_id(conversation_id)
     if not prompt.strip():
         raise BridgeError("The message cannot be empty.")
     if len(prompt.encode("utf-8")) > MAX_PROMPT_BYTES:
@@ -270,7 +306,7 @@ def ask(prompt: str) -> dict:
         token = _pair_gateway()
 
     request_id = str(uuid.uuid4())
-    full_prompt = _with_history(prompt)
+    full_prompt = _with_history(prompt, conversation_id)
     message = {
         "messageId": str(uuid.uuid4()),
         "role": "ROLE_USER",
@@ -294,18 +330,32 @@ def ask(prompt: str) -> dict:
     answer = _response_text(response)
     if not answer:
         raise BridgeError("ZeroClaw ops returned an empty response.")
-    _save_exchange(prompt, answer)
-    return {"ok": True, "response": answer}
+    _save_exchange(prompt, answer, conversation_id)
+    result = {"ok": True, "response": answer}
+    if conversation_id != "default":
+        result["conversation_id"] = conversation_id
+    return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--prompt-b64", required=True)
+    parser.add_argument("--prompt-b64")
+    parser.add_argument("--conversation-id", default="default")
+    parser.add_argument("--history", action="store_true")
+    parser.add_argument("--delete-conversation", action="store_true")
     args = parser.parse_args()
     try:
-        raw_prompt = base64.b64decode(args.prompt_b64, validate=True)
-        prompt = raw_prompt.decode("utf-8")
-        result = ask(prompt)
+        conversation_id = _normalize_conversation_id(args.conversation_id)
+        if args.history:
+            result = {"ok": True, "messages": _load_history(conversation_id)}
+        elif args.delete_conversation:
+            result = delete_conversation(conversation_id)
+        elif not args.prompt_b64:
+            result = {"ok": False, "error": "A prompt is required."}
+        else:
+            raw_prompt = base64.b64decode(args.prompt_b64, validate=True)
+            prompt = raw_prompt.decode("utf-8")
+            result = ask(prompt, conversation_id)
     except (ValueError, UnicodeDecodeError):
         result = {"ok": False, "error": "The message encoding is invalid."}
     except BridgeError as error:
