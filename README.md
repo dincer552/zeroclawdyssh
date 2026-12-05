@@ -64,13 +64,11 @@ The installer:
 
 The Android screen shows the DYSSH AI Agent version and service state as the primary runtime, and ZeroClaw as a separate service. Its restart button targets `dyssh-ai-agent.service`, which is the service used by the current Android chat/task API. It does not silently restart ZeroClaw.
 
-### Runtime architecture and task queue
+### Android chat runtime
 
-The current Android chat/task path uses `/opt/dyssh-ai/agent.py api`, sourced from the private `dincer552/dyssh` repository's `vm-agent/` directory. That agent calls NVIDIA NIM directly and stores chats, tasks, events and checkpoints in SQLite under `/var/lib/dyssh-ai`. The public `bridge/zeroclaw_bridge.py` is a separate A2A bridge to ZeroClaw; it is not currently the Android chat/task API. Therefore the two services are presently separate runtimes, not one unified ZeroClaw agent.
+The Android chat uses the ZeroClaw `ops` agent through the VM-local A2A bridge. Prompts travel over the app's verified SSH/Cloudflare Access connection; the NVIDIA API key and gateway pairing token stay on the VM. The ZeroClaw updater installs and updates the bridge from stable releases.
 
-The DYSSH VM agent has a persistent FIFO queue. Its worker now allows up to two active tasks, keeps tasks from the same conversation sequential, and serializes local shell commands to avoid competing builds/administration commands. On service restart, checkpoint recovery re-queues unfinished DYSSH tasks; interrupted tool calls are reconciled rather than blindly replayed. The ZeroClaw native delegation control plane has different recovery semantics: its interrupted tasks may become lost. The Android UI makes this distinction visible.
-
-Do not overwrite or remove `/opt/dyssh-ai/agent.py` or its SQLite database while deploying the public ZeroClaw repository. Update the private DYSSH VM agent only with its own reviewed installer and backup/rollback procedure.
+The legacy `dyssh-ai-agent.service` worker is being retired from the Android chat path. After the updated APK and bridge release are available, the DYSSH deployment removes only that systemd unit and keeps its old source, NVIDIA config, SQLite database and checkpoints for rollback or later migration. New Android chats use per-conversation ZeroClaw history. The A2A request is synchronous; the old DYSSH task queue, cancel and checkpoint-resume controls do not apply.
 
 ## First inventory
 
