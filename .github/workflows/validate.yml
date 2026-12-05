@@ -1,4 +1,4 @@
-name: ZeroClaw bridge validation
+name: ZeroClaw native WebSocket VM validation
 
 on:
   push:
@@ -13,20 +13,16 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile bridge and tests
-        run: python -m py_compile bridge/zeroclaw_bridge.py tests/test_zeroclaw_bridge.py scripts/task_orchestration.py tests/test_task_orchestration.py scripts/dyssh_agent_control.py tests/test_dyssh_agent_control.py
+      - name: Compile Python helpers and tests
+        run: python -m py_compile scripts/task_orchestration.py tests/test_task_orchestration.py scripts/dyssh_agent_control.py tests/test_dyssh_agent_control.py
       - name: Check deployment scripts
-        run: bash -n scripts/apply-task-orchestration.sh scripts/install-agent-controls.sh scripts/export-sanitized-vm-baseline.sh
-      - name: Run integration tests
-        run: |
-          cp bridge/zeroclaw_bridge.py tests/zeroclaw_bridge.py
-          python -m unittest discover -s tests -v
+        run: bash -n scripts/apply-task-orchestration.sh scripts/install-agent-controls.sh scripts/deploy-dyssh-zeroclaw-vm.sh scripts/migrate-native-websocket.sh scripts/export-sanitized-vm-baseline.sh
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
       - name: Verify no obvious secret files are tracked
         run: |
           if git ls-files | grep -Ei '(^|/)(\.env|config\.toml|auth\.json|credentials\.json|.*\.pem|.*\.key|.*\.sqlite3?)$'; then
