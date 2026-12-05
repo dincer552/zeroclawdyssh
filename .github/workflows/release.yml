@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            TAG="\${{ inputs.tag }}"
+            TAG="${{ inputs.tag }}"
           else
             TAG="$GITHUB_REF_NAME"
           fi
@@ -41,8 +41,8 @@ jobs:
           bash -n scripts/apply-task-orchestration.sh scripts/install-agent-controls.sh scripts/install-bridge.sh scripts/install-release-updater.sh
       - name: Build allowlisted release archive
         env:
-          ARCHIVE: \${{ steps.meta.outputs.archive }}
-          TAG: \${{ steps.meta.outputs.tag }}
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p dist/payload/bridge dist/payload/scripts
@@ -55,9 +55,9 @@ jobs:
           printf 'Version: %s\nCommit: %s\nUpdate source: GitHub Releases\nPolling interval: 60 seconds\nSecrets/runtime state: excluded\n' "$TAG" "$GITHUB_SHA" > dist/RELEASE-INFO.txt
       - name: Publish release assets
         env:
-          GH_TOKEN: \${{ github.token }}
-          TAG: \${{ steps.meta.outputs.tag }}
-          ARCHIVE: \${{ steps.meta.outputs.archive }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "ZeroClaw DYSSH $TAG" --notes "Automated integration release. VM updater checks stable releases every 60 seconds. Live secrets, config and runtime state are excluded."
           gh release upload "$TAG" "dist/$ARCHIVE" dist/SHA256SUMS dist/RELEASE-INFO.txt --clobber
