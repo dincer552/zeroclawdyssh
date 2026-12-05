@@ -80,7 +80,7 @@ import json, sys, time
 path, binary, version, commit, user = sys.argv[1:]
 with open(path, "w", encoding="utf-8") as target:
     json.dump({
-        "integration_version": "1.0.0",
+        "integration_version": "1.1.0",
         "source_commit": commit,
         "installed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "installed_by": user,
@@ -128,7 +128,7 @@ echo "DYSSH AI Agent and ZeroClaw status/restart controls installed."
 echo "SSH user: $SSH_USER"
 echo "Source commit: $SOURCE_COMMIT"
 echo "Backup: $BACKUP_DIR"
-echo "No ZeroClaw service restart was performed."
+echo "No service restart was performed."
 echo "Restart permissions are limited to:"
 echo "  $PYTHON $CONTROL_PATH restart-dyssh-agent"
 echo "  $PYTHON $CONTROL_PATH restart-zeroclaw"
