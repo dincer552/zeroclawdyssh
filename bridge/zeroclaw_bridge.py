@@ -290,8 +290,7 @@ def _pair_gateway() -> str:
 def _response_text(response: dict) -> str:
     error = response.get("error")
     if isinstance(error, dict):
-        message = error.get("message")
-        raise BridgeError(f"ZeroClaw A2A error: {message}" if isinstance(message, str) else "ZeroClaw A2A request failed.")
+        raise BridgeError("ZeroClaw A2A/model request returned an error.") from None
     result = response.get("result")
     if not isinstance(result, dict):
         raise BridgeError("ZeroClaw ops returned no result.")
