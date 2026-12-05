@@ -90,7 +90,9 @@ with open(path, "w", encoding="utf-8") as target:
     target.write("\n")
 PY
 
-printf '%s ALL=(root) NOPASSWD: %s %s restart\n' "$SSH_USER" "$PYTHON" "$CONTROL_PATH" > "$WORK_DIR/sudoers"
+printf '%s ALL=(root) NOPASSWD: %s %s restart-dyssh-agent\n%s ALL=(root) NOPASSWD: %s %s restart-zeroclaw\n' \
+  "$SSH_USER" "$PYTHON" "$CONTROL_PATH" \
+  "$SSH_USER" "$PYTHON" "$CONTROL_PATH" > "$WORK_DIR/sudoers"
 chmod 0440 "$WORK_DIR/sudoers"
 sudo visudo -cf "$WORK_DIR/sudoers"
 
@@ -116,9 +118,11 @@ print("Integration version:", value.get("integration_version", "unknown"))
 PY
 
 CHANGED=0
-echo "DYSSH ZeroClaw status/restart controls installed."
+echo "DYSSH AI Agent and ZeroClaw status/restart controls installed."
 echo "SSH user: $SSH_USER"
 echo "Source commit: $SOURCE_COMMIT"
 echo "Backup: $BACKUP_DIR"
 echo "No ZeroClaw service restart was performed."
-echo "Restart permission is limited to: $PYTHON $CONTROL_PATH restart"
+echo "Restart permissions are limited to:"
+echo "  $PYTHON $CONTROL_PATH restart-dyssh-agent"
+echo "  $PYTHON $CONTROL_PATH restart-zeroclaw"
