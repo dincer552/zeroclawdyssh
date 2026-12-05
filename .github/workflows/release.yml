@@ -1,0 +1,63 @@
+name: ZeroClaw DYSSH release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing semantic version tag (for example v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            TAG="\${{ inputs.tag }}"
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid semantic version tag"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "archive=zeroclawdyssh-$TAG.tar.gz" >> "$GITHUB_OUTPUT"
+      - name: Validate source and tests
+        run: |
+          python -m py_compile bridge/zeroclaw_bridge.py scripts/task_orchestration.py scripts/dyssh_agent_control.py scripts/zeroclawdyssh-updater.py
+          python -m unittest discover -s tests -v
+          bash -n scripts/apply-task-orchestration.sh scripts/install-agent-controls.sh scripts/install-bridge.sh scripts/install-release-updater.sh
+      - name: Build allowlisted release archive
+        env:
+          ARCHIVE: \${{ steps.meta.outputs.archive }}
+          TAG: \${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/payload/bridge dist/payload/scripts
+          install -m 0644 bridge/zeroclaw_bridge.py dist/payload/bridge/
+          for file in task_orchestration.py dyssh_agent_control.py apply-task-orchestration.sh install-agent-controls.sh install-bridge.sh; do
+            install -m 0644 "scripts/$file" dist/payload/scripts/
+          done
+          tar -C dist -czf "dist/$ARCHIVE" payload
+          (cd dist && sha256sum "$ARCHIVE" > SHA256SUMS)
+          printf 'Version: %s\nCommit: %s\nUpdate source: GitHub Releases\nPolling interval: 60 seconds\nSecrets/runtime state: excluded\n' "$TAG" "$GITHUB_SHA" > dist/RELEASE-INFO.txt
+      - name: Publish release assets
+        env:
+          GH_TOKEN: \${{ github.token }}
+          TAG: \${{ steps.meta.outputs.tag }}
+          ARCHIVE: \${{ steps.meta.outputs.archive }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "ZeroClaw DYSSH $TAG" --notes "Automated integration release. VM updater checks stable releases every 60 seconds. Live secrets, config and runtime state are excluded."
+          gh release upload "$TAG" "dist/$ARCHIVE" dist/SHA256SUMS dist/RELEASE-INFO.txt --clobber
