@@ -67,7 +67,6 @@ ZEROCLAW_VERSION="$("$ZEROCLAW_BIN" --version 2>&1 | head -n 1)"
 LOAD_STATE="$(systemctl show "$SERVICE_NAME" -p LoadState --value 2>/dev/null || true)"
 [[ "$LOAD_STATE" == "loaded" ]] || { echo "$SERVICE_NAME systemd altında yüklü değil." >&2; exit 1; }
 
-sudo -v
 mkdir -m 0700 -p "$BACKUP_DIR"
 git clone --depth 1 --branch main "$REPOSITORY" "$WORK_DIR/repo" >/dev/null
 SOURCE_COMMIT="$(git -C "$WORK_DIR/repo" rev-parse HEAD)"
