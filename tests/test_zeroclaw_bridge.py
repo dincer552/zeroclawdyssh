@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-MODULE_PATH = Path(__file__).with_name("zeroclaw_bridge.py")
+MODULE_PATH = Path(__file__).resolve().parents[1] / "bridge" / "zeroclaw_bridge.py"
 SPEC = importlib.util.spec_from_file_location("dyssh_zeroclaw_bridge", MODULE_PATH)
 bridge = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = bridge
