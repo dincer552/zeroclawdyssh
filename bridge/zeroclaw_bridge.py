@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import base64
 import fcntl
 import json
@@ -428,7 +429,7 @@ def bridge_status() -> dict:
     bridge_runnable = bridge_exists and os.access(BRIDGE_PATH, os.R_OK) and Path(sys.executable).is_file()
     return {
         "ok": True,
-        "checked_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "bridge_version": bridge_version,
         "bridge_file_exists": bridge_exists,
         "bridge_runnable": bridge_runnable,
