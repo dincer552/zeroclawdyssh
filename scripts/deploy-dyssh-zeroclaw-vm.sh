@@ -19,7 +19,6 @@ gh auth status >/dev/null 2>&1 || fail "GitHub CLI is not authenticated. Run: gh
 command -v sudo >/dev/null 2>&1 || fail "sudo is required."
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
 command -v systemctl >/dev/null 2>&1 || fail "systemd is required."
-sudo -v
 
 echo "==> Fetching reviewed zeroclawdyssh main"
 gh repo clone dincer552/zeroclawdyssh "$WORK_DIR/repo" -- --depth 1 --branch main >/dev/null
