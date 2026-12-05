@@ -90,3 +90,13 @@ The script reports metadata and filtered names only. It does not print config co
 - `docs/` — deployment notes and rollback instructions
 
 Official upstream: https://github.com/zeroclaw-labs/zeroclaw
+
+## Automatic ZeroClaw DYSSH updates
+
+Install the updater on the VM as the normal SSH user (for example, azureuser):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dincer552/zeroclawdyssh/main/scripts/install-release-updater.sh | bash
+```
+
+It checks stable GitHub Releases every 60 seconds and updates only the ZeroClaw integration. It preserves configuration, API keys, pairing data, memory, databases, and the separate DYSSH AI Agent. See [automatic update details](docs/automatic-updates.md).
