@@ -2,8 +2,8 @@ name: ZeroClaw DYSSH release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       tag:
@@ -29,7 +29,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             TAG="${{ inputs.tag }}"
           else
-            TAG="$GITHUB_REF_NAME"
+            TAG="v1.1.$GITHUB_RUN_NUMBER"
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "Invalid semantic version tag"; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -59,7 +59,8 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           ARCHIVE: ${{ steps.meta.outputs.archive }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "ZeroClaw DYSSH $TAG" --notes "Automated integration release. VM updater checks stable releases every 60 seconds. Live secrets, config and runtime state are excluded."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to replace a published release."
+            exit 1
           fi
-          gh release upload "$TAG" "dist/$ARCHIVE" dist/SHA256SUMS dist/RELEASE-INFO.txt --clobber
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "ZeroClaw DYSSH $TAG" --notes "Automated integration release. VM updater checks stable releases every 60 seconds. Live secrets, config and runtime state are excluded." "dist/$ARCHIVE" dist/SHA256SUMS dist/RELEASE-INFO.txt
