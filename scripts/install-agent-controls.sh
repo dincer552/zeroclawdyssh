@@ -110,10 +110,16 @@ STATUS_JSON="$("$PYTHON" "$CONTROL_PATH" status)"
 "$PYTHON" - "$STATUS_JSON" <<'PY'
 import json, sys
 value = json.loads(sys.argv[1])
-if not value.get("ok") or not value.get("agent_version"):
+if not value.get("ok"):
     raise SystemExit("Agent status smoke test failed: " + str(value.get("error", "unknown error")))
-print("Agent version:", value["agent_version"])
-print("Service state:", value.get("service_state", "unknown"))
+if value.get("dyssh_agent_version") in (None, "", "unknown"):
+    raise SystemExit("DYSSH AI Agent version was not detected.")
+if not value.get("dyssh_agent_service_loaded"):
+    raise SystemExit("dyssh-ai-agent.service is not installed.")
+print("DYSSH AI Agent:", value["dyssh_agent_version"])
+print("DYSSH service:", value.get("dyssh_agent_service_state", "unknown"))
+print("ZeroClaw:", value.get("zeroclaw_version", "not-installed"))
+print("ZeroClaw service:", value.get("zeroclaw_service_state", "unknown"))
 print("Integration version:", value.get("integration_version", "unknown"))
 PY
 
