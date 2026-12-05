@@ -14,13 +14,15 @@ fail() { echo "DEPLOY FAILED: $*" >&2; exit 1; }
 
 [[ "$(id -u)" -ne 0 ]] || fail "Run as azureuser (a sudo-enabled SSH user), not root."
 command -v git >/dev/null 2>&1 || fail "git is required."
+command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required for this private repository."
+gh auth status >/dev/null 2>&1 || fail "GitHub CLI is not authenticated. Run: gh auth login"
 command -v sudo >/dev/null 2>&1 || fail "sudo is required."
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
 command -v systemctl >/dev/null 2>&1 || fail "systemd is required."
 sudo -v
 
 echo "==> Fetching reviewed zeroclawdyssh main"
-git clone --depth 1 --branch main "$REPOSITORY" "$WORK_DIR/repo" >/dev/null
+gh repo clone dincer552/zeroclawdyssh "$WORK_DIR/repo" -- --depth 1 --branch main >/dev/null
 REPO="$WORK_DIR/repo"
 DEPLOY_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 echo "Repository commit: $DEPLOY_COMMIT"
