@@ -5,7 +5,7 @@ import hashlib, json, os, pathlib, shutil, subprocess, sys, tarfile, tempfile, u
 REPO = "dincer552/zeroclawdyssh"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 HOME = pathlib.Path.home()
-STATE = HOME / ".local/state/zeroclawdyssh-updater"
+STATE = HOME / ".local/state/zeroclawdyssh-updater/installed-version"
 INSTALL = HOME / ".local/share/zeroclawdyssh"
 BRIDGE = HOME / ".zeroclaw/dyssh-zeroclaw-bridge.py"
 ALLOWED = {"bridge/zeroclaw_bridge.py", "scripts/task_orchestration.py", "scripts/dyssh_agent_control.py", "scripts/apply-task-orchestration.sh", "scripts/install-agent-controls.sh", "scripts/install-bridge.sh"}
