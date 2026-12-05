@@ -59,7 +59,6 @@ sudo systemctl is-active --quiet zeroclaw.service || {
   echo "zeroclaw.service must be active before applying this update." >&2
   exit 1
 }
-sudo -v
 
 mkdir -p "$BACKUP_DIR"
 chmod 0700 "$BACKUP_DIR"
