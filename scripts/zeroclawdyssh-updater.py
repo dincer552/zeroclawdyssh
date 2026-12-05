@@ -40,7 +40,7 @@ def _write_status(result, installed_version, target_version, error_code="", erro
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
         json.dump(payload, stream, ensure_ascii=False)
-        stream.write("\\n")
+        stream.write("\n")
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, STATUS)
