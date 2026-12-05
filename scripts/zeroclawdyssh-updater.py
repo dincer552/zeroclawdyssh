@@ -8,7 +8,7 @@ HOME = pathlib.Path.home()
 STATE = HOME / ".local/state/zeroclawdyssh-updater/installed-version"
 INSTALL = HOME / ".local/share/zeroclawdyssh"
 BRIDGE = HOME / ".zeroclaw/dyssh-zeroclaw-bridge.py"
-ALLOWED = {"bridge/zeroclaw_bridge.py", "scripts/task_orchestration.py", "scripts/dyssh_agent_control.py", "scripts/apply-task-orchestration.sh", "scripts/install-agent-controls.sh", "scripts/install-bridge.sh"}
+ALLOWED = {"bridge/zeroclaw_bridge.py", "scripts/task_orchestration.py", "scripts/dyssh_agent_control.py", "scripts/apply-task-orchestration.sh", "scripts/install-agent-controls.sh", "scripts/install-bridge.sh", "scripts/zeroclawdyssh-updater.py", "scripts/install-release-updater.sh"}
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "DYSSH-ZeroClaw-Updater/1.0", "Accept": "application/vnd.github+json"})
