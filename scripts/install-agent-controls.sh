@@ -6,7 +6,7 @@ SERVICE_NAME="zeroclaw.service"
 CONTROL_PATH="/usr/local/libexec/dyssh-zeroclaw-agent-control.py"
 MANIFEST_PATH="/usr/local/share/dyssh-zeroclaw/manifest.json"
 SUDOERS_PATH="/etc/sudoers.d/dyssh-zeroclaw-agent-restart"
-PYTHON="$(command -v python3 || true)"
+PYTHON="/usr/bin/python3"
 SSH_USER="$(id -un)"
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dyssh-agent-control.XXXXXX")"
@@ -50,7 +50,7 @@ trap cleanup EXIT
 trap rollback ERR
 
 [[ "$(id -u)" -ne 0 ]] || { echo "Bu betiği azureuser gibi sudo yetkili normal kullanıcıyla çalıştır; root olarak çalıştırma." >&2; exit 1; }
-[[ -n "$PYTHON" ]] || { echo "python3 bulunamadı." >&2; exit 1; }
+[[ -x "$PYTHON" ]] || { echo "/usr/bin/python3 bulunamadı." >&2; exit 1; }
 command -v git >/dev/null 2>&1 || { echo "git bulunamadı." >&2; exit 1; }
 command -v sudo >/dev/null 2>&1 || { echo "sudo bulunamadı." >&2; exit 1; }
 command -v visudo >/dev/null 2>&1 || { echo "visudo bulunamadı." >&2; exit 1; }
