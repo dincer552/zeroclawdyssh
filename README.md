@@ -89,6 +89,12 @@ The script reports metadata and filtered names only. It does not print config co
 
 Official upstream: https://github.com/zeroclaw-labs/zeroclaw
 
+## Conversation history
+
+The private VM-side bridge retains at most 120 messages (60 user/assistant exchanges) or 64,000 characters per conversation. It sends only the latest 12 messages (up to 12,000 characters) to ZeroClaw as prompt context. Android loads 12 messages at a time and requests older pages on demand; the bridge keeps user/assistant pairs together. The CLI remains compatible with `--history`; optional paging flags are `--limit 12` and `--before <cursor>`.
+
+This stored history is on the VM in the existing private bridge state file. No chat history is committed to this public repository or included in release archives.
+
 ## Automatic ZeroClaw DYSSH updates
 
 Install the updater on the VM as the normal SSH user (for example, azureuser):
